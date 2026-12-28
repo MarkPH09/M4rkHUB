@@ -1,0 +1,1141 @@
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Lighting = game:GetService("Lighting")
+
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+local function getGuiParent()
+	if gethui then
+		local ok, hui = pcall(gethui)
+		if ok and hui then return hui end
+	end
+	local okCore, core = pcall(function() return game:GetService("CoreGui") end)
+	if okCore and core then
+		local okTest = pcall(function()
+			local f = Instance.new("Folder")
+			f.Parent = core
+			f:Destroy()
+		end)
+		if okTest then return core end
+	end
+	return PlayerGui
+end
+
+local guiParent = getGuiParent()
+local existing = guiParent:FindFirstChild("M4rkHubGui")
+if existing then
+	existing:Destroy()
+end
+
+--// Theme & Modern Fonts
+local Theme = {
+	GlassBg = Color3.fromRGB(28, 30, 36),
+	PanelBg = Color3.fromRGB(18, 20, 26),
+	CardBg = Color3.fromRGB(24, 27, 34),
+	Stroke = Color3.fromRGB(255, 255, 255),
+	Text = Color3.fromRGB(244, 246, 250),
+	SubText = Color3.fromRGB(168, 174, 188),
+	Accent = Color3.fromRGB(255, 255, 255),
+	AccentDark = Color3.fromRGB(16, 18, 24),
+	Warn = Color3.fromRGB(245, 185, 85),
+	Ok = Color3.fromRGB(92, 214, 152),
+}
+
+local Fonts = {
+	Regular  = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Regular),
+	Medium   = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Medium),
+	SemiBold = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.SemiBold),
+	Bold     = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Bold),
+}
+
+--// Safe Loadstring Helper
+local function execUrl(url, label)
+	return function()
+		if not url or url == "" then
+			warn(string.format("[M4rkHub] No URL configured for %s", label))
+			return false
+		end
+
+		local okHttp, body = pcall(function()
+			return game:HttpGet(url)
+		end)
+		if not okHttp or type(body) ~= "string" or #body == 0 then
+			warn(string.format("[M4rkHub] HttpGet failed for %s: %s", label, tostring(body)))
+			return false
+		end
+
+		local chunk, errCompile = loadstring(body)
+		if not chunk then
+			warn(string.format("[M4rkHub] Compile failed for %s: %s", label, tostring(errCompile)))
+			return false
+		end
+
+		local okRun, errRun = pcall(chunk)
+		if not okRun then
+			warn(string.format("[M4rkHub] Runtime error in %s: %s", label, tostring(errRun)))
+			return false
+		end
+
+		print(string.format("[M4rkHub] Loaded %s", label))
+		return true
+	end
+end
+
+--// Categories & Dock Icons (Hub, Emotes, Scripts)
+local Categories = {
+	"Hub",
+	"Emotes",
+	"Scripts",
+}
+
+local DockIcons = {
+	Hub     = { Glyph = "◈", Tip = "Hub" },
+	Emotes  = { Glyph = "✦", Tip = "Emotes" },
+	Scripts = { Glyph = "⌘", Tip = "Scripts" },
+}
+
+--// 3 Tabs × 8 Separated Slots Each (no duplicate URLs across tabs)
+local TabsCatalog = {
+	Hub = {
+		{ Name = "PAU HUB", Tag = "SCRIPT HUB", Desc = "script ni pau.", Url = "https://pastefy.app/m4N559rP/raw" },
+		{ Name = "Novoline", Tag = "novoline.pro", Desc = "antivc.", Url = "https://novoline.pro" },
+		{ Name = "Hub Slot 03", Tag = "Slot", Desc = "Reserved slot for hub entry #3.", Url = "" },
+		{ Name = "Hub Slot 04", Tag = "Slot", Desc = "Reserved slot for hub entry #4.", Url = "" },
+		{ Name = "Hub Slot 05", Tag = "Slot", Desc = "Reserved slot for hub entry #5.", Url = "" },
+		{ Name = "Hub Slot 06", Tag = "Slot", Desc = "Reserved slot for hub entry #6.", Url = "" },
+		{ Name = "Hub Slot 07", Tag = "Slot", Desc = "Reserved slot for hub entry #7.", Url = "" },
+		{ Name = "Hub Slot 08", Tag = "Slot", Desc = "Reserved slot for hub entry #8.", Url = "" },
+	},
+	Emotes = {
+		{ Name = "GABONTOP", Tag = "fearthedorks", Desc = "gab's emotes.", Url = "https://raw.githubusercontent.com/fearthedorks/GABONTOP2.0/refs/heads/main/main.lua" },
+		{ Name = "1ZG Emotes V2", Tag = "MarkPH09", Desc = "m4rk's side emotes.", Url = "https://raw.githubusercontent.com/MarkPH09/1ZGemotesV2/refs/heads/main/m4rkontop" },
+		{ Name = "Emote Slot 03", Tag = "Preset", Desc = "Reserved slot for anime poses.", Url = "" },
+		{ Name = "Emote Slot 04", Tag = "Preset", Desc = "Reserved slot for walkstyles.", Url = "" },
+		{ Name = "Emote Slot 05", Tag = "Preset", Desc = "Reserved slot for aura triggers.", Url = "" },
+		{ Name = "Emote Slot 06", Tag = "Preset", Desc = "Reserved slot for duo emotes.", Url = "" },
+		{ Name = "Emote Slot 07", Tag = "Preset", Desc = "Reserved slot for loop animations.", Url = "" },
+		{ Name = "Emote Slot 08", Tag = "Preset", Desc = "Reserved slot for quick cancel.", Url = "" },
+	},
+	Scripts = {
+		{ Name = "gabPOGI.lua", Tag = "ff-play", Desc = "gabPOGI ff.", Url = "https://raw.githubusercontent.com/fearthedorks/ff-play/refs/heads/main/gabPOGI.lua" },
+		{ Name = "EmptyTools", Tag = "likelysmith", Desc = "EmptyTools script loader.", Url = "https://raw.githubusercontent.com/likelysmith/EmptyTools/main/script" },
+		{ Name = "Illusion Jecho", Tag = "SorenJecho", Desc = "ILLUSION ni JECHO.", Url = "https://raw.githubusercontent.com/miraclegoddd/SorenJecho-/refs/heads/main/ILLUSION%20JECHO" },
+		{ Name = "INFYIELD", Tag = "admin", Desc = "fe commands", Url = "https://raw.githubusercontent.com/EdgeIY/infiniteyield/master/source" },
+		{ Name = "Script Slot 05", Tag = "Custom", Desc = "Reserved slot for utility script #5.", Url = "" },
+		{ Name = "Script Slot 06", Tag = "Custom", Desc = "Reserved slot for utility script #6.", Url = "" },
+		{ Name = "Script Slot 07", Tag = "Custom", Desc = "Reserved slot for utility script #7.", Url = "" },
+		{ Name = "Script Slot 08", Tag = "Custom", Desc = "Reserved slot for utility script #8.", Url = "" },
+	},
+}
+
+for cat, list in pairs(TabsCatalog) do
+	for _, item in ipairs(list) do
+		item.Category = cat
+		item.Callback = execUrl(item.Url, item.Name)
+	end
+end
+
+local Favorites = {}
+local Recent = {}
+local ActiveCategory = "Hub"
+local SearchQuery = ""
+local IsOpen = true
+local LiveBgEnabled = true
+
+--// Optional 4K Live Background Config (set VideoAssetId to a valid Roblox video asset if desired)
+local LiveBgConfig = {
+	VideoAssetId = "", -- e.g. "rbxassetid://0"
+	ResScale = UDim2.fromScale(1, 1),
+}
+
+--// UI Helpers
+local function tween(instance, info, props)
+	local t = TweenService:Create(instance, info, props)
+	t:Play()
+	return t
+end
+
+local function addCorner(parent, radius)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, radius)
+	c.Parent = parent
+	return c
+end
+
+local function addStroke(parent, transparency, thickness)
+	local s = Instance.new("UIStroke")
+	s.Color = Theme.Stroke
+	s.Transparency = transparency or 0.84
+	s.Thickness = thickness or 1
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	s.Parent = parent
+	return s
+end
+
+local function copyToClipboard(text)
+	local setter = setclipboard or toclipboard or (syn and syn.write_clipboard)
+	if setter then
+		pcall(setter, text)
+		return true
+	end
+	return false
+end
+
+local function makeDraggable(dragHandle, targetFrame)
+	local dragging = false
+	local dragStart, startPos
+
+	dragHandle.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			dragStart = input.Position
+			startPos = targetFrame.Position
+		end
+	end)
+
+	UserInputService.InputChanged:Connect(function(input)
+		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			local delta = input.Position - dragStart
+			local goal = UDim2.new(
+				startPos.X.Scale,
+				startPos.X.Offset + delta.X,
+				startPos.Y.Scale,
+				startPos.Y.Offset + delta.Y
+			)
+			tween(targetFrame, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = goal })
+		end
+	end)
+
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = false
+		end
+	end)
+end
+
+--// Blur Effect
+local existingBlur = Lighting:FindFirstChild("M4rkHubBlur")
+if existingBlur then existingBlur:Destroy() end
+
+local hubBlur = Instance.new("BlurEffect")
+hubBlur.Name = "M4rkHubBlur"
+hubBlur.Size = 0
+hubBlur.Parent = Lighting
+
+--// ScreenGui
+local gui = Instance.new("ScreenGui")
+gui.Name = "M4rkHubGui"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.DisplayOrder = 999
+gui.Enabled = true
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = guiParent
+
+--// 4K Live Background Layer (behind window, synced with open/close)
+local liveBg = Instance.new("Frame")
+liveBg.Name = "M4rkLiveBg4K"
+liveBg.Size = UDim2.fromScale(1, 1)
+liveBg.Position = UDim2.fromOffset(0, 0)
+liveBg.BackgroundColor3 = Color3.fromRGB(9, 12, 20)
+liveBg.BackgroundTransparency = 0.25
+liveBg.BorderSizePixel = 0
+liveBg.ZIndex = 0
+liveBg.Parent = gui
+
+local bgGrad = Instance.new("UIGradient")
+bgGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0.0, Color3.fromRGB(16, 22, 42)),
+	ColorSequenceKeypoint.new(0.45, Color3.fromRGB(48, 22, 68)),
+	ColorSequenceKeypoint.new(0.8, Color3.fromRGB(14, 54, 72)),
+	ColorSequenceKeypoint.new(1.0, Color3.fromRGB(12, 16, 28)),
+})
+bgGrad.Rotation = 25
+bgGrad.Parent = liveBg
+
+local function makeGlowOrb(name, pos, size, color, transparency)
+	local orb = Instance.new("Frame")
+	orb.Name = name
+	orb.AnchorPoint = Vector2.new(0.5, 0.5)
+	orb.Position = pos
+	orb.Size = size
+	orb.BackgroundColor3 = color
+	orb.BackgroundTransparency = transparency
+	orb.BorderSizePixel = 0
+	orb.ZIndex = 1
+	orb.Parent = liveBg
+	addCorner(orb, 999)
+
+	local grad = Instance.new("UIGradient")
+	grad.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.25),
+		NumberSequenceKeypoint.new(0.65, 0.78),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	grad.Parent = orb
+	return orb
+end
+
+local orbA = makeGlowOrb("OrbA", UDim2.fromScale(0.22, 0.3), UDim2.fromOffset(560, 560), Color3.fromRGB(88, 132, 255), 0.72)
+local orbB = makeGlowOrb("OrbB", UDim2.fromScale(0.78, 0.68), UDim2.fromOffset(640, 640), Color3.fromRGB(164, 78, 232), 0.76)
+
+-- Optional VideoFrame (safe fallback if unsupported or empty)
+local videoBg = nil
+if LiveBgConfig.VideoAssetId ~= "" then
+	pcall(function()
+		local vf = Instance.new("VideoFrame")
+		vf.Name = "LiveVideo4K"
+		vf.Size = LiveBgConfig.ResScale
+		vf.Position = UDim2.fromOffset(0, 0)
+		vf.BackgroundTransparency = 1
+		vf.Looped = true
+		vf.Playing = true
+		vf.Volume = 0
+		vf.Video = LiveBgConfig.VideoAssetId
+		vf.ZIndex = 2
+		vf.Parent = liveBg
+		videoBg = vf
+	end)
+end
+
+-- Subtle 4K glass-grain vignette over live backdrop
+local vignette = Instance.new("Frame")
+vignette.Size = UDim2.fromScale(1, 1)
+vignette.BackgroundColor3 = Color3.fromRGB(8, 10, 14)
+vignette.BackgroundTransparency = 0.42
+vignette.BorderSizePixel = 0
+vignette.ZIndex = 3
+vignette.Parent = liveBg
+
+-- Gentle live motion loop
+local bgTime = 0
+RunService.RenderStepped:Connect(function(dt)
+	if not IsOpen or not LiveBgEnabled then return end
+	bgTime += dt
+	bgGrad.Rotation = (25 + math.sin(bgTime * 0.22) * 32) % 360
+	orbA.Position = UDim2.new(0.22 + math.cos(bgTime * 0.28) * 0.08, 0, 0.30 + math.sin(bgTime * 0.22) * 0.07, 0)
+	orbB.Position = UDim2.new(0.78 + math.sin(bgTime * 0.24) * 0.09, 0, 0.68 + math.cos(bgTime * 0.19) * 0.07, 0)
+end)
+
+-- Top Toggle Pill
+local toggleBtn = Instance.new("TextButton")
+toggleBtn.Size = UDim2.fromOffset(128, 36)
+toggleBtn.AnchorPoint = Vector2.new(0.5, 0)
+toggleBtn.Position = UDim2.new(0.5, 0, 0, 14)
+toggleBtn.BackgroundColor3 = Theme.GlassBg
+toggleBtn.BackgroundTransparency = 0.25
+toggleBtn.Text = "M4rk Hub"
+toggleBtn.TextColor3 = Theme.Text
+toggleBtn.FontFace = Fonts.Medium
+toggleBtn.TextSize = 13
+toggleBtn.ZIndex = 15
+toggleBtn.Parent = gui
+addCorner(toggleBtn, 18)
+addStroke(toggleBtn, 0.78, 1)
+
+-- Stage
+local stage = Instance.new("Frame")
+stage.Name = "M4rkStage"
+stage.Size = UDim2.fromOffset(1048, 590)
+stage.AnchorPoint = Vector2.new(0.5, 0.5)
+stage.Position = UDim2.fromScale(0.5, 0.5)
+stage.BackgroundTransparency = 1
+stage.Visible = true
+stage.ZIndex = 5
+stage.Parent = gui
+
+local stageScale = Instance.new("UIScale")
+stageScale.Scale = 1
+stageScale.Parent = stage
+
+local function getTargetScale()
+	local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
+	local ratio = math.min(vp.X / 1240, vp.Y / 690)
+	return math.clamp(ratio, 0.5, 1.05)
+end
+
+local function updateScale()
+	stageScale.Scale = getTargetScale()
+end
+updateScale()
+if workspace.CurrentCamera then
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
+end
+
+--// Left Dock (3 icon buttons) + Left-Side Animated Tooltip
+local dock = Instance.new("Frame")
+dock.Name = "M4rkDock"
+dock.Size = UDim2.fromOffset(52, 168)
+dock.Position = UDim2.new(0, 0, 0.5, -84)
+dock.BackgroundColor3 = Theme.GlassBg
+dock.BackgroundTransparency = 0.24
+dock.ZIndex = 10
+dock.Parent = stage
+addCorner(dock, 26)
+addStroke(dock, 0.76, 1.1)
+
+local dockPad = Instance.new("UIPadding")
+dockPad.PaddingTop = UDim.new(0, 10)
+dockPad.PaddingBottom = UDim.new(0, 10)
+dockPad.Parent = dock
+
+local dockLayout = Instance.new("UIListLayout")
+dockLayout.Padding = UDim.new(0, 8)
+dockLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+dockLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+dockLayout.Parent = dock
+
+local dockTooltip = Instance.new("TextLabel")
+dockTooltip.Name = "DockTooltip"
+dockTooltip.Size = UDim2.fromOffset(88, 28)
+dockTooltip.AnchorPoint = Vector2.new(1, 0.5)
+dockTooltip.Position = UDim2.fromOffset(-4, 0)
+dockTooltip.BackgroundColor3 = Theme.PanelBg
+dockTooltip.BackgroundTransparency = 1
+dockTooltip.Text = ""
+dockTooltip.TextColor3 = Theme.Text
+dockTooltip.TextTransparency = 1
+dockTooltip.FontFace = Fonts.Medium
+dockTooltip.TextSize = 11
+dockTooltip.Visible = false
+dockTooltip.ZIndex = 25
+dockTooltip.Parent = dock
+addCorner(dockTooltip, 10)
+local tipStroke = addStroke(dockTooltip, 1, 1)
+
+local tipTweenIn, tipTweenOut
+
+local function showTip(dockBtn, text)
+	if tipTweenOut then tipTweenOut:Cancel() end
+	dockTooltip.Text = text
+	dockTooltip.Visible = true
+
+	local centerY = (dockBtn.AbsolutePosition.Y - dock.AbsolutePosition.Y) + (dockBtn.AbsoluteSize.Y * 0.5)
+	dockTooltip.Position = UDim2.fromOffset(-2, centerY)
+	dockTooltip.BackgroundTransparency = 0.85
+	dockTooltip.TextTransparency = 1
+	tipStroke.Transparency = 1
+
+	tipTweenIn = tween(
+		dockTooltip,
+		TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+		{
+			Position = UDim2.fromOffset(-12, centerY),
+			BackgroundTransparency = 0.12,
+			TextTransparency = 0,
+		}
+	)
+	tween(tipStroke, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+		Transparency = 0.72,
+	})
+end
+
+local function hideTip(dockBtn)
+	if tipTweenIn then tipTweenIn:Cancel() end
+	local centerY = (dockBtn.AbsolutePosition.Y - dock.AbsolutePosition.Y) + (dockBtn.AbsoluteSize.Y * 0.5)
+
+	tipTweenOut = tween(
+		dockTooltip,
+		TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+		{
+			Position = UDim2.fromOffset(-2, centerY),
+			BackgroundTransparency = 1,
+			TextTransparency = 1,
+		}
+	)
+	tween(tipStroke, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+		Transparency = 1,
+	})
+	tipTweenOut.Completed:Connect(function(playbackState)
+		if playbackState == Enum.PlaybackState.Completed then
+			dockTooltip.Visible = false
+		end
+	end)
+end
+
+--// Main Window
+local window = Instance.new("Frame")
+window.Size = UDim2.fromOffset(980, 590)
+window.Position = UDim2.fromOffset(68, 0)
+window.BackgroundColor3 = Theme.GlassBg
+window.BackgroundTransparency = 0.22
+window.ClipsDescendants = true
+window.ZIndex = 6
+window.Parent = stage
+addCorner(window, 28)
+addStroke(window, 0.75, 1.2)
+
+local glassGrad = Instance.new("UIGradient")
+glassGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(165, 172, 188)),
+})
+glassGrad.Rotation = 35
+glassGrad.Parent = window
+
+--// Top Bar
+local topBar = Instance.new("Frame")
+topBar.Size = UDim2.new(1, -36, 0, 56)
+topBar.Position = UDim2.fromOffset(18, 16)
+topBar.BackgroundTransparency = 1
+topBar.Parent = window
+makeDraggable(topBar, stage)
+
+local searchBox = Instance.new("TextBox")
+searchBox.Size = UDim2.fromOffset(180, 40)
+searchBox.Position = UDim2.fromOffset(0, 8)
+searchBox.BackgroundColor3 = Theme.PanelBg
+searchBox.BackgroundTransparency = 0.35
+searchBox.PlaceholderText = "Search..."
+searchBox.PlaceholderColor3 = Theme.SubText
+searchBox.Text = ""
+searchBox.TextColor3 = Theme.Text
+searchBox.FontFace = Fonts.Regular
+searchBox.TextSize = 13
+searchBox.ClearTextOnFocus = false
+searchBox.Parent = topBar
+addCorner(searchBox, 20)
+addStroke(searchBox, 0.86, 1)
+
+local pillScroller = Instance.new("ScrollingFrame")
+pillScroller.Size = UDim2.new(1, -380, 0, 42)
+pillScroller.Position = UDim2.fromOffset(192, 7)
+pillScroller.BackgroundTransparency = 1
+pillScroller.ScrollBarThickness = 0
+pillScroller.ScrollingDirection = Enum.ScrollingDirection.X
+pillScroller.CanvasSize = UDim2.new(0, 0, 0, 0)
+pillScroller.AutomaticCanvasSize = Enum.AutomaticSize.X
+pillScroller.Parent = topBar
+
+local pillLayout = Instance.new("UIListLayout")
+pillLayout.FillDirection = Enum.FillDirection.Horizontal
+pillLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+pillLayout.Padding = UDim.new(0, 8)
+pillLayout.Parent = pillScroller
+
+local profileChip = Instance.new("Frame")
+profileChip.Size = UDim2.fromOffset(176, 42)
+profileChip.Position = UDim2.new(1, -176, 0, 7)
+profileChip.BackgroundColor3 = Theme.PanelBg
+profileChip.BackgroundTransparency = 0.35
+profileChip.Parent = topBar
+addCorner(profileChip, 21)
+addStroke(profileChip, 0.86, 1)
+
+local profileLabel = Instance.new("TextLabel")
+profileLabel.Size = UDim2.new(1, -16, 1, 0)
+profileLabel.Position = UDim2.fromOffset(12, 0)
+profileLabel.BackgroundTransparency = 1
+profileLabel.TextXAlignment = Enum.TextXAlignment.Left
+profileLabel.Text = LocalPlayer.DisplayName .. "\n@" .. LocalPlayer.Name
+profileLabel.TextColor3 = Theme.Text
+profileLabel.FontFace = Fonts.Medium
+profileLabel.TextSize = 11
+profileLabel.Parent = profileChip
+
+--// Left Column
+local leftCol = Instance.new("Frame")
+leftCol.Size = UDim2.fromOffset(230, 494)
+leftCol.Position = UDim2.fromOffset(18, 80)
+leftCol.BackgroundTransparency = 1
+leftCol.Parent = window
+
+local recentCard = Instance.new("Frame")
+recentCard.Size = UDim2.new(1, 0, 0, 232)
+recentCard.BackgroundColor3 = Theme.PanelBg
+recentCard.BackgroundTransparency = 0.42
+recentCard.Parent = leftCol
+addCorner(recentCard, 22)
+addStroke(recentCard, 0.88, 1)
+
+local recentTitle = Instance.new("TextLabel")
+recentTitle.Size = UDim2.new(1, -24, 0, 28)
+recentTitle.Position = UDim2.fromOffset(14, 10)
+recentTitle.BackgroundTransparency = 1
+recentTitle.TextXAlignment = Enum.TextXAlignment.Left
+recentTitle.Text = "Recent & Favorites"
+recentTitle.TextColor3 = Theme.Text
+recentTitle.FontFace = Fonts.SemiBold
+recentTitle.TextSize = 13
+recentTitle.Parent = recentCard
+
+local recentList = Instance.new("ScrollingFrame")
+recentList.Size = UDim2.new(1, -16, 1, -46)
+recentList.Position = UDim2.fromOffset(8, 40)
+recentList.BackgroundTransparency = 1
+recentList.ScrollBarThickness = 2
+recentList.CanvasSize = UDim2.new(0, 0, 0, 0)
+recentList.AutomaticCanvasSize = Enum.AutomaticSize.Y
+recentList.Parent = recentCard
+
+local recentLayout = Instance.new("UIListLayout")
+recentLayout.Padding = UDim.new(0, 6)
+recentLayout.Parent = recentList
+
+local togglesCard = Instance.new("Frame")
+togglesCard.Size = UDim2.new(1, 0, 0, 248)
+togglesCard.Position = UDim2.fromOffset(0, 246)
+togglesCard.BackgroundColor3 = Theme.PanelBg
+togglesCard.BackgroundTransparency = 0.42
+togglesCard.Parent = leftCol
+addCorner(togglesCard, 22)
+addStroke(togglesCard, 0.88, 1)
+
+local togglesTitle = Instance.new("TextLabel")
+togglesTitle.Size = UDim2.new(1, -24, 0, 28)
+togglesTitle.Position = UDim2.fromOffset(14, 10)
+togglesTitle.BackgroundTransparency = 1
+togglesTitle.TextXAlignment = Enum.TextXAlignment.Left
+togglesTitle.Text = "Hub Controls"
+togglesTitle.TextColor3 = Theme.Text
+togglesTitle.FontFace = Fonts.SemiBold
+togglesTitle.TextSize = 13
+togglesTitle.Parent = togglesCard
+
+local statusLabel = Instance.new("TextLabel")
+statusLabel.Size = UDim2.new(1, -24, 0, 42)
+statusLabel.Position = UDim2.fromOffset(12, 198)
+statusLabel.BackgroundTransparency = 1
+statusLabel.TextWrapped = true
+statusLabel.TextXAlignment = Enum.TextXAlignment.Left
+statusLabel.TextYAlignment = Enum.TextYAlignment.Top
+statusLabel.Text = "Ready · 3 tabs × 8 slots"
+statusLabel.TextColor3 = Theme.SubText
+statusLabel.FontFace = Fonts.Regular
+statusLabel.TextSize = 11
+statusLabel.Parent = togglesCard
+
+--// Right Column
+local rightCol = Instance.new("ScrollingFrame")
+rightCol.Size = UDim2.new(1, -278, 1, -96)
+rightCol.Position = UDim2.fromOffset(260, 80)
+rightCol.BackgroundTransparency = 1
+rightCol.ScrollBarThickness = 3
+rightCol.CanvasSize = UDim2.new(0, 0, 0, 0)
+rightCol.AutomaticCanvasSize = Enum.AutomaticSize.Y
+rightCol.Parent = window
+
+local rightLayout = Instance.new("UIListLayout")
+rightLayout.Padding = UDim.new(0, 16)
+rightLayout.Parent = rightCol
+
+local hero = Instance.new("Frame")
+hero.Size = UDim2.new(1, -8, 0, 212)
+hero.BackgroundColor3 = Theme.CardBg
+hero.BackgroundTransparency = 0.28
+hero.Parent = rightCol
+addCorner(hero, 24)
+addStroke(hero, 0.8, 1)
+
+local heroTag = Instance.new("TextLabel")
+heroTag.Size = UDim2.fromOffset(132, 24)
+heroTag.Position = UDim2.fromOffset(22, 16)
+heroTag.BackgroundColor3 = Theme.PanelBg
+heroTag.BackgroundTransparency = 0.35
+heroTag.Text = "Featured Payload"
+heroTag.TextColor3 = Theme.Text
+heroTag.FontFace = Fonts.Medium
+heroTag.TextSize = 11
+heroTag.Parent = hero
+addCorner(heroTag, 12)
+
+local heroTitle = Instance.new("TextLabel")
+heroTitle.Size = UDim2.new(1, -44, 0, 32)
+heroTitle.Position = UDim2.fromOffset(22, 46)
+heroTitle.BackgroundTransparency = 1
+heroTitle.TextXAlignment = Enum.TextXAlignment.Left
+heroTitle.Text = "PAU HUB"
+heroTitle.TextColor3 = Theme.Text
+heroTitle.FontFace = Fonts.Bold
+heroTitle.TextSize = 23
+heroTitle.Parent = hero
+
+local heroDesc = Instance.new("TextLabel")
+heroDesc.Size = UDim2.new(1, -44, 0, 48)
+heroDesc.Position = UDim2.fromOffset(22, 82)
+heroDesc.BackgroundTransparency = 1
+heroDesc.TextXAlignment = Enum.TextXAlignment.Left
+heroDesc.TextWrapped = true
+heroDesc.Text = "script ni pau."
+heroDesc.TextColor3 = Theme.SubText
+heroDesc.FontFace = Fonts.Regular
+heroDesc.TextSize = 12
+heroDesc.Parent = hero
+
+local heroRun = Instance.new("TextButton")
+heroRun.Size = UDim2.fromOffset(122, 38)
+heroRun.Position = UDim2.fromOffset(22, 152)
+heroRun.BackgroundColor3 = Theme.Accent
+heroRun.Text = "Execute"
+heroRun.TextColor3 = Theme.AccentDark
+heroRun.FontFace = Fonts.SemiBold
+heroRun.TextSize = 13
+heroRun.Parent = hero
+addCorner(heroRun, 19)
+
+local heroCopy = Instance.new("TextButton")
+heroCopy.Size = UDim2.fromOffset(122, 38)
+heroCopy.Position = UDim2.fromOffset(154, 152)
+heroCopy.BackgroundColor3 = Theme.PanelBg
+heroCopy.BackgroundTransparency = 0.35
+heroCopy.Text = "Copy URL"
+heroCopy.TextColor3 = Theme.Text
+heroCopy.FontFace = Fonts.Medium
+heroCopy.TextSize = 13
+heroCopy.Parent = hero
+addCorner(heroCopy, 19)
+addStroke(heroCopy, 0.82, 1)
+
+local heroFav = Instance.new("TextButton")
+heroFav.Size = UDim2.fromOffset(114, 38)
+heroFav.Position = UDim2.fromOffset(286, 152)
+heroFav.BackgroundColor3 = Theme.PanelBg
+heroFav.BackgroundTransparency = 0.35
+heroFav.Text = "Favorite"
+heroFav.TextColor3 = Theme.Text
+heroFav.FontFace = Fonts.Medium
+heroFav.TextSize = 13
+heroFav.Parent = hero
+addCorner(heroFav, 19)
+addStroke(heroFav, 0.82, 1)
+
+local gridLabel = Instance.new("TextLabel")
+gridLabel.Size = UDim2.new(1, -8, 0, 24)
+gridLabel.BackgroundTransparency = 1
+gridLabel.TextXAlignment = Enum.TextXAlignment.Left
+gridLabel.Text = "Hub (8)"
+gridLabel.TextColor3 = Theme.Text
+gridLabel.FontFace = Fonts.SemiBold
+gridLabel.TextSize = 15
+gridLabel.Parent = rightCol
+
+local grid = Instance.new("Frame")
+grid.Size = UDim2.new(1, -8, 0, 220)
+grid.BackgroundTransparency = 1
+grid.AutomaticSize = Enum.AutomaticSize.Y
+grid.Parent = rightCol
+
+local gridLayout = Instance.new("UIGridLayout")
+gridLayout.CellSize = UDim2.fromOffset(212, 156)
+gridLayout.CellPadding = UDim2.fromOffset(12, 12)
+gridLayout.Parent = grid
+
+--// State & Rendering
+local pillButtons = {}
+local dockButtons = {}
+local activeFeatured = TabsCatalog.Hub[1]
+
+local function setStatus(msg, color)
+	statusLabel.Text = msg
+	statusLabel.TextColor3 = color or Theme.SubText
+end
+
+local function runScript(item)
+	Recent[item.Name] = item
+	setStatus("Running " .. item.Name .. "...", Theme.Warn)
+	local ok = item.Callback()
+	if ok then
+		setStatus("Loaded: " .. item.Name, Theme.Ok)
+	else
+		setStatus("Failed/Empty: " .. item.Name, Theme.Warn)
+	end
+end
+
+local function refreshRecent()
+	for _, child in ipairs(recentList:GetChildren()) do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+
+	for name, item in pairs(Recent) do
+		local row = Instance.new("TextButton")
+		row.Size = UDim2.new(1, 0, 0, 34)
+		row.BackgroundColor3 = Theme.CardBg
+		row.BackgroundTransparency = 0.45
+		row.Text = "  " .. name
+		row.TextXAlignment = Enum.TextXAlignment.Left
+		row.TextColor3 = Theme.Text
+		row.FontFace = Fonts.Regular
+		row.TextSize = 12
+		row.Parent = recentList
+		addCorner(row, 12)
+		row.MouseButton1Click:Connect(function()
+			runScript(item)
+		end)
+	end
+end
+
+local function setHero(item)
+	activeFeatured = item
+	heroTitle.Text = item.Name
+	heroDesc.Text = item.Desc .. (item.Url ~= "" and ("\n" .. item.Url) or "\nNo URL set yet.")
+	heroFav.Text = Favorites[item.Name] and "Saved" or "Favorite"
+end
+
+local function renderCatalog()
+	for _, child in ipairs(grid:GetChildren()) do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+
+	local list = TabsCatalog[ActiveCategory] or {}
+	local matches = {}
+	local q = string.lower(SearchQuery)
+
+	for _, item in ipairs(list) do
+		local okSearch = (q == "")
+			or string.find(string.lower(item.Name), q, 1, true)
+			or string.find(string.lower(item.Desc), q, 1, true)
+			or string.find(string.lower(item.Url), q, 1, true)
+		if okSearch then
+			table.insert(matches, item)
+		end
+	end
+
+	gridLabel.Text = ActiveCategory .. string.format(" (%d)", #matches) .. (SearchQuery ~= "" and (" · " .. SearchQuery) or "")
+
+	for _, item in ipairs(matches) do
+		local hasUrl = item.Url ~= ""
+		local card = Instance.new("Frame")
+		card.BackgroundColor3 = Theme.CardBg
+		card.BackgroundTransparency = hasUrl and 0.35 or 0.55
+		card.Parent = grid
+		addCorner(card, 20)
+		addStroke(card, hasUrl and 0.85 or 0.92, 1)
+
+		local badge = Instance.new("TextLabel")
+		badge.Size = UDim2.fromOffset(92, 20)
+		badge.Position = UDim2.fromOffset(14, 14)
+		badge.BackgroundColor3 = Theme.PanelBg
+		badge.BackgroundTransparency = 0.35
+		badge.Text = item.Tag
+		badge.TextColor3 = hasUrl and Theme.Text or Theme.SubText
+		badge.FontFace = Fonts.Medium
+		badge.TextSize = 10
+		badge.Parent = card
+		addCorner(badge, 10)
+
+		local title = Instance.new("TextLabel")
+		title.Size = UDim2.new(1, -28, 0, 22)
+		title.Position = UDim2.fromOffset(14, 39)
+		title.BackgroundTransparency = 1
+		title.TextXAlignment = Enum.TextXAlignment.Left
+		title.TextTruncate = Enum.TextTruncate.AtEnd
+		title.Text = item.Name
+		title.TextColor3 = Theme.Text
+		title.FontFace = Fonts.SemiBold
+		title.TextSize = 13
+		title.Parent = card
+
+		local desc = Instance.new("TextLabel")
+		desc.Size = UDim2.new(1, -28, 0, 42)
+		desc.Position = UDim2.fromOffset(14, 62)
+		desc.BackgroundTransparency = 1
+		desc.TextXAlignment = Enum.TextXAlignment.Left
+		desc.TextWrapped = true
+		desc.Text = item.Desc
+		desc.TextColor3 = Theme.SubText
+		desc.FontFace = Fonts.Regular
+		desc.TextSize = 11
+		desc.Parent = card
+
+		local runBtn = Instance.new("TextButton")
+		runBtn.Size = UDim2.new(0.62, -18, 0, 32)
+		runBtn.Position = UDim2.fromOffset(14, 112)
+		runBtn.BackgroundColor3 = hasUrl and Theme.Accent or Theme.PanelBg
+		runBtn.Text = hasUrl and "Run" or "Empty"
+		runBtn.TextColor3 = hasUrl and Theme.AccentDark or Theme.SubText
+		runBtn.FontFace = Fonts.SemiBold
+		runBtn.TextSize = 12
+		runBtn.Parent = card
+		addCorner(runBtn, 16)
+
+		local copyBtn = Instance.new("TextButton")
+		copyBtn.Size = UDim2.new(0.38, -14, 0, 32)
+		copyBtn.Position = UDim2.new(0.62, 0, 0, 112)
+		copyBtn.BackgroundColor3 = Theme.PanelBg
+		copyBtn.BackgroundTransparency = 0.35
+		copyBtn.Text = "URL"
+		copyBtn.TextColor3 = Theme.Text
+		copyBtn.FontFace = Fonts.Medium
+		copyBtn.TextSize = 11
+		copyBtn.Parent = card
+		addCorner(copyBtn, 16)
+		addStroke(copyBtn, 0.82, 1)
+
+		card.MouseEnter:Connect(function()
+			tween(card, TweenInfo.new(0.16), { BackgroundTransparency = 0.22 })
+		end)
+		card.MouseLeave:Connect(function()
+			tween(card, TweenInfo.new(0.16), { BackgroundTransparency = hasUrl and 0.35 or 0.55 })
+		end)
+
+		runBtn.MouseButton1Click:Connect(function()
+			setHero(item)
+			runScript(item)
+			refreshRecent()
+		end)
+
+		copyBtn.MouseButton1Click:Connect(function()
+			if not hasUrl then
+				setStatus("No URL set in " .. item.Name, Theme.Warn)
+				return
+			end
+			local copied = copyToClipboard(item.Url)
+			setStatus(copied and ("Copied: " .. item.Url) or "Clipboard API unavailable", copied and Theme.Ok or Theme.Warn)
+		end)
+	end
+end
+
+local function selectTab(cat)
+	ActiveCategory = cat
+	for name, btn in pairs(pillButtons) do
+		local active = (name == cat)
+		tween(btn, TweenInfo.new(0.18), {
+			BackgroundColor3 = active and Theme.Accent or Theme.PanelBg,
+			BackgroundTransparency = active and 0 or 0.55,
+			TextColor3 = active and Theme.AccentDark or Theme.SubText,
+		})
+	end
+	for name, entry in pairs(dockButtons) do
+		local active = (name == cat)
+		tween(entry.Button, TweenInfo.new(0.18), {
+			BackgroundColor3 = active and Theme.Accent or Theme.PanelBg,
+			BackgroundTransparency = active and 0.05 or 0.45,
+			TextColor3 = active and Theme.AccentDark or Theme.SubText,
+		})
+		entry.Stroke.Transparency = active and 0.25 or 0.88
+	end
+	renderCatalog()
+end
+
+--// Build Top Pills + Left Dock Icons
+for _, cat in ipairs(Categories) do
+	local pill = Instance.new("TextButton")
+	pill.Size = UDim2.fromOffset(88, 34)
+	pill.BackgroundColor3 = Theme.PanelBg
+	pill.BackgroundTransparency = 0.55
+	pill.Text = cat
+	pill.TextColor3 = Theme.SubText
+	pill.FontFace = Fonts.Medium
+	pill.TextSize = 12
+	pill.Parent = pillScroller
+	addCorner(pill, 17)
+	pillButtons[cat] = pill
+
+	pill.MouseButton1Click:Connect(function()
+		selectTab(cat)
+	end)
+
+	local meta = DockIcons[cat] or { Glyph = string.sub(cat, 1, 1), Tip = cat }
+	local dockBtn = Instance.new("TextButton")
+	dockBtn.Name = "Dock_" .. cat
+	dockBtn.Size = UDim2.fromOffset(36, 36)
+	dockBtn.BackgroundColor3 = Theme.PanelBg
+	dockBtn.BackgroundTransparency = 0.45
+	dockBtn.Text = meta.Glyph
+	dockBtn.TextColor3 = Theme.SubText
+	dockBtn.FontFace = Fonts.Bold
+	dockBtn.TextSize = 15
+	dockBtn.AutoButtonColor = false
+	dockBtn.Parent = dock
+	addCorner(dockBtn, 18)
+
+	local btnStroke = addStroke(dockBtn, 0.88, 1)
+	dockButtons[cat] = { Button = dockBtn, Stroke = btnStroke }
+
+	dockBtn.MouseEnter:Connect(function()
+		showTip(dockBtn, meta.Tip)
+		if ActiveCategory ~= cat then
+			tween(dockBtn, TweenInfo.new(0.14), { BackgroundTransparency = 0.25, TextColor3 = Theme.Text })
+		end
+	end)
+
+	dockBtn.MouseLeave:Connect(function()
+		hideTip(dockBtn)
+		if ActiveCategory ~= cat then
+			tween(dockBtn, TweenInfo.new(0.14), { BackgroundTransparency = 0.45, TextColor3 = Theme.SubText })
+		end
+	end)
+
+	dockBtn.MouseButton1Click:Connect(function()
+		selectTab(cat)
+	end)
+end
+
+--// Hub Controls
+local blurEnabled = true
+local blurBtn = Instance.new("TextButton")
+blurBtn.Size = UDim2.new(1, -24, 0, 32)
+blurBtn.Position = UDim2.fromOffset(12, 46)
+blurBtn.BackgroundColor3 = Theme.CardBg
+blurBtn.BackgroundTransparency = 0.35
+blurBtn.Text = "Hub Blur: ON"
+blurBtn.TextColor3 = Theme.Text
+blurBtn.FontFace = Fonts.Medium
+blurBtn.TextSize = 12
+blurBtn.Parent = togglesCard
+addCorner(blurBtn, 14)
+
+blurBtn.MouseButton1Click:Connect(function()
+	blurEnabled = not blurEnabled
+	blurBtn.Text = "Hub Blur: " .. (blurEnabled and "ON" or "OFF")
+	tween(hubBlur, TweenInfo.new(0.25), { Size = (IsOpen and blurEnabled) and 14 or 0 })
+end)
+
+local liveBgBtn = Instance.new("TextButton")
+liveBgBtn.Size = UDim2.new(1, -24, 0, 32)
+liveBgBtn.Position = UDim2.fromOffset(12, 84)
+liveBgBtn.BackgroundColor3 = Theme.CardBg
+liveBgBtn.BackgroundTransparency = 0.35
+liveBgBtn.Text = "4K Live BG: ON"
+liveBgBtn.TextColor3 = Theme.Text
+liveBgBtn.FontFace = Fonts.Medium
+liveBgBtn.TextSize = 12
+liveBgBtn.Parent = togglesCard
+addCorner(liveBgBtn, 14)
+
+liveBgBtn.MouseButton1Click:Connect(function()
+	LiveBgEnabled = not LiveBgEnabled
+	liveBgBtn.Text = "4K Live BG: " .. (LiveBgEnabled and "ON" or "OFF")
+	liveBg.Visible = IsOpen and LiveBgEnabled
+	if videoBg then
+		pcall(function() videoBg.Playing = IsOpen and LiveBgEnabled end)
+	end
+end)
+
+local runAllBtn = Instance.new("TextButton")
+runAllBtn.Size = UDim2.new(1, -24, 0, 32)
+runAllBtn.Position = UDim2.fromOffset(12, 122)
+runAllBtn.BackgroundColor3 = Theme.CardBg
+runAllBtn.BackgroundTransparency = 0.35
+runAllBtn.Text = "Run Tab URLs"
+runAllBtn.TextColor3 = Theme.Text
+runAllBtn.FontFace = Fonts.Medium
+runAllBtn.TextSize = 12
+runAllBtn.Parent = togglesCard
+addCorner(runAllBtn, 14)
+
+runAllBtn.MouseButton1Click:Connect(function()
+	for _, item in ipairs(TabsCatalog[ActiveCategory] or {}) do
+		if item.Url ~= "" then
+			runScript(item)
+			refreshRecent()
+			task.wait(0.15)
+		end
+	end
+end)
+
+local copyAllBtn = Instance.new("TextButton")
+copyAllBtn.Size = UDim2.new(1, -24, 0, 32)
+copyAllBtn.Position = UDim2.fromOffset(12, 160)
+copyAllBtn.BackgroundColor3 = Theme.CardBg
+copyAllBtn.BackgroundTransparency = 0.35
+copyAllBtn.Text = "Copy Tab Loadstrings"
+copyAllBtn.TextColor3 = Theme.Text
+copyAllBtn.FontFace = Fonts.Medium
+copyAllBtn.TextSize = 12
+copyAllBtn.Parent = togglesCard
+addCorner(copyAllBtn, 14)
+
+copyAllBtn.MouseButton1Click:Connect(function()
+	local lines = {}
+	for _, item in ipairs(TabsCatalog[ActiveCategory] or {}) do
+		if item.Url ~= "" then
+			table.insert(lines, string.format('loadstring(game:HttpGet("%s"))()', item.Url))
+		end
+	end
+	if #lines == 0 then
+		setStatus("No URLs in " .. ActiveCategory, Theme.Warn)
+		return
+	end
+	local ok = copyToClipboard(table.concat(lines, "\n"))
+	setStatus(ok and ("Copied " .. #lines .. " from " .. ActiveCategory) or "Clipboard API unavailable", ok and Theme.Ok or Theme.Warn)
+end)
+
+--// Hero & Search Connections
+heroRun.MouseButton1Click:Connect(function()
+	runScript(activeFeatured)
+	refreshRecent()
+end)
+
+heroCopy.MouseButton1Click:Connect(function()
+	if activeFeatured.Url == "" then
+		setStatus("No URL set for " .. activeFeatured.Name, Theme.Warn)
+		return
+	end
+	local ok = copyToClipboard(activeFeatured.Url)
+	setStatus(ok and ("Copied: " .. activeFeatured.Url) or "Clipboard API unavailable", ok and Theme.Ok or Theme.Warn)
+end)
+
+heroFav.MouseButton1Click:Connect(function()
+	Favorites[activeFeatured.Name] = not Favorites[activeFeatured.Name] or nil
+	heroFav.Text = Favorites[activeFeatured.Name] and "Saved" or "Favorite"
+	Recent[activeFeatured.Name] = activeFeatured
+	refreshRecent()
+end)
+
+searchBox:GetPropertyChangedSignal("Text"):Connect(function()
+	SearchQuery = searchBox.Text
+	renderCatalog()
+end)
+
+--// Show / Hide Toggle (Top Pill + RightShift)
+local toggleToken = 0
+
+local function setHubVisible(state)
+	if IsOpen == state then return end
+	IsOpen = state
+	toggleToken += 1
+	local currentToken = toggleToken
+
+	if IsOpen then
+		liveBg.Visible = LiveBgEnabled
+		if videoBg then
+			pcall(function() videoBg.Playing = LiveBgEnabled end)
+		end
+		stage.Visible = true
+		stageScale.Scale = math.max(getTargetScale() * 0.86, 0.42)
+		window.BackgroundTransparency = 0.65
+		dock.BackgroundTransparency = 0.65
+		tween(stageScale, TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = getTargetScale() })
+		tween(window, TweenInfo.new(0.24), { BackgroundTransparency = 0.22 })
+		tween(dock, TweenInfo.new(0.24), { BackgroundTransparency = 0.24 })
+		tween(hubBlur, TweenInfo.new(0.3), { Size = blurEnabled and 14 or 0 })
+	else
+		dockTooltip.Visible = false
+		tween(stageScale, TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.In), { Scale = 0.45 })
+		tween(hubBlur, TweenInfo.new(0.22), { Size = 0 })
+		local t = tween(window, TweenInfo.new(0.2), { BackgroundTransparency = 1 })
+		tween(dock, TweenInfo.new(0.2), { BackgroundTransparency = 1 })
+		t.Completed:Connect(function()
+			if not IsOpen and currentToken == toggleToken then
+				stage.Visible = false
+				liveBg.Visible = false
+				if videoBg then
+					pcall(function() videoBg.Playing = false end)
+				end
+			end
+		end)
+	end
+end
+
+toggleBtn.MouseButton1Click:Connect(function()
+	setHubVisible(not IsOpen)
+end)
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if not gameProcessed and input.KeyCode == Enum.KeyCode.RightShift then
+		setHubVisible(not IsOpen)
+	end
+end)
+
+--// Boot
+selectTab("Hub")
+tween(hubBlur, TweenInfo.new(0.35), { Size = blurEnabled and 14 or 0 })
+setHero(TabsCatalog.Hub[1])
